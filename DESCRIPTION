@@ -2,7 +2,7 @@ Package: mmge
 Title: Simultaneous Inference in Multiple Matrix-Variate Graphs for High-Dimensional Neural Recordings
 Version: 0.0.0.9000
 Authors@R: 
-    person("Heejong", "Bong", , "hbong@andrew.cmu.edu", role = c("aut", "cre"),
+    person("Heejong", "Bong", , "bong0@purdue.edu", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0002-3906-2175"))
     person("Zongge", "Liu", , "zonggeliu@gmail.com", role = c("aut", "cre"),
            comment = c())

@@ -192,7 +192,7 @@ est.spatial.cllx<- function(data, lambdas=NULL,
             
             # Variable Setting for CVXR
             ej = array(0, dim=c(q,1)); ej[j] = 1
-            beta.CVXR = Variable(q, m)
+            beta.CVXR = Variable(c(q, m))
             
             # Objective function
             obj = do.call(max_elemwise, sapply(1:m, function(l){
@@ -280,7 +280,7 @@ est.spatial.ll<- function(data, lambdas1=NULL, lambdas2=NULL, nu=NULL,
         for(k in 1:q){
             ek = array(0, dim=c(q,1)); ek[k] = 1
 
-            beta.CVXR = Variable(q,m)
+            beta.CVXR = Variable(c(q, m))
             m.CVXR = Variable(q)
 
             obj = (
@@ -301,8 +301,8 @@ est.spatial.ll<- function(data, lambdas1=NULL, lambdas2=NULL, nu=NULL,
                     beta.CVXR[,l] })) == 0
                 )
             )
-            ret.CVXR = psolve(Problem(Minimize(obj), constraints),
-                              solver="ECOS", ignore_dcp=TRUE)
+            ret.CVXR = solve(Problem(Minimize(obj), constraints),
+                             solver="ECOS", ignore_dcp=TRUE)
 
             R.hat[,k,,i,j] = ret.CVXR$getValue(beta.CVXR)
             M.hat[,k,i,j] = ret.CVXR$getValue(m.CVXR)
