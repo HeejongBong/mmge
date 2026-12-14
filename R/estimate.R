@@ -52,15 +52,24 @@ est.spatial<- function(data, lambdas=NULL, eps=1e-4, maxit=1e+4, verbose=FALSE){
         Y.group = matrix(unlist(lapply(data, function(x){c(x[,j,])})),
                          nrow=1, ncol=p*sum(ns))
         
-        # Group Lasso
+        # gglasso requires contiguous column blocks for the groups.
+        # The original design is ordered by session, then predictor.
+        group.session <- rep(seq_len(q - 1L), times = m)
+        column.order <- order(group.session)
+        inverse.order <- order(column.order)
+        X.grouped <- t(X.tilde.group)[, column.order, drop = FALSE]
+
+        # Group the same predictor's coefficients across sessions.
         ret.gglasso = gglasso::gglasso(
-            x=t(X.tilde.group), y=t(Y.group), group=rep(1:(q-1), m), lambda=lambdas,
+            x=X.grouped, y=t(Y.group),
+            group=group.session[column.order], lambda=lambdas,
             eps = eps, maxit = maxit, intercept=FALSE)
-        
-        # epsilon.hat.S
-        e.hat.S[j,,,] = c(Y.group) - predict(ret.gglasso, t(X.tilde.group))
-        # beta.hat.S
-        b.hat.S[-j,j,,] = ret.gglasso$beta / unlist(sd.X.group)
+
+        # Predictions must use the same column order as the fitted object.
+        e.hat.S[j,,,] = c(Y.group) - predict(ret.gglasso, X.grouped)
+        # Restore session order before scaling and array reconstruction.
+        beta.session <- ret.gglasso$beta[inverse.order, , drop = FALSE]
+        b.hat.S[-j,j,,] = beta.session / unlist(sd.X.group)
     }    
     
     # List epsilon.hat.S and beta.hat.S across sessions
@@ -141,6 +150,10 @@ est.spatial<- function(data, lambdas=NULL, eps=1e-4, maxit=1e+4, verbose=FALSE){
 #'   Extra fields: lambda.selected, lambda.min, lambda.1se (length q), cv.curves,
 #'   trial.foldid, foldid (expanded regression-row labels), nfolds, rule,
 #'   lambdas (the supplied sorted grid, or NULL), and optionally cv.fits.
+#'   The raw cv.fits use columns ordered by predictor, then session. Each
+#'   retained object's column.order maps its columns to the original
+#'   session-ordered design: X.grouped = X.session[, column.order].
+#'   Returned b.hat.S arrays retain the original channel/session indexing.
 est.spatial.cv <- function(data, lambdas = NULL, eps = 1e-4, maxit = 1e4,
                            verbose = FALSE, nfolds = 5L, foldid = NULL,
                            rule = c("lambda.min", "lambda.1se"),
@@ -241,12 +254,17 @@ est.spatial.cv <- function(data, lambdas = NULL, eps = 1e-4, maxit = 1e4,
         }
         y <- unlist(lapply(observations, function(z) z[, j]), use.names = FALSE)
 
+        # Make each predictor's across-session group contiguous for gglasso.
+        group.session <- rep(seq_len(q - 1L), times = m)
+        column.order <- order(group.session)
+        inverse.order <- order(column.order)
+
         # gglasso 1.6 PRINTS some convergence failures instead of issuing
         # warnings. Capture those as well; incomplete fold paths must not
         # silently determine lambda. Increase maxit if convergence fails.
         solver.output <- utils::capture.output(cv <- withCallingHandlers(
-            gglasso::cv.gglasso(x = X, y = y,
-                group = rep(seq_len(q - 1L), m), lambda = lambdas,
+            gglasso::cv.gglasso(x = X[, column.order, drop = FALSE], y = y,
+                group = group.session[column.order], lambda = lambdas,
                 loss = "ls", pred.loss = "L2", intercept = FALSE,
                 foldid = row.foldid, nfolds = K, eps = eps, maxit = maxit),
             warning = function(w) stop("cv.gglasso warning at node ", j, ": ",
@@ -268,7 +286,8 @@ est.spatial.cv <- function(data, lambdas = NULL, eps = 1e-4, maxit = 1e4,
         k <- match(lambda.selected[j], cv$gglasso.fit$lambda)
         if (is.na(k)) stop("Selected lambda is absent from the full-data fit.")
             
-        beta.standardized <- as.numeric(cv$gglasso.fit$beta[, k])
+        # Restore session order to match X, scales, and coefficient arrays.
+        beta.standardized <- as.numeric(cv$gglasso.fit$beta[inverse.order, k])
         e <- y - drop(X %*% beta.standardized)
             
         beta.original <- matrix(beta.standardized / scales, nrow = q - 1L, ncol = m)
@@ -278,7 +297,10 @@ est.spatial.cv <- function(data, lambdas = NULL, eps = 1e-4, maxit = 1e4,
         }
         cv.curves[[j]] <- data.frame(lambda = cv$lambda, cvm = cv$cvm,
             cvsd = cv$cvsd, selected = cv$lambda == lambda.selected[j])
-        if (keep.cv) cv.fits[[j]] <- cv
+        if (keep.cv) {
+            cv$column.order <- column.order
+            cv.fits[[j]] <- cv
+        }
     }
 
     # Reconstruct from the node-wise selected coefficients and residuals.

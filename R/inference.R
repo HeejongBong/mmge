@@ -267,8 +267,8 @@ cov.multiple.edge <- function(W.S, S.T, ns, E.set=NULL, E.mat=NULL){
             return(
                 R[i1,i2,]*R[j1,j2,] + R[i1,j2,]*R[i2,j1,] + 0.5*R[i1,j1,]*R[i2,j2,]
                   *(R[i1,i2,]^2 + R[j1,j2,]^2 + R[i1,j2,]^2 + R[i2,j1,]^2)
-                - R[i1,i2,]*R[i2,j2,]*R[i2,j1,] - R[i1,i2,]*R[i1,j1,]*R[i1,j2,]
-                - R[j1,j2,]*R[i2,j2,]*R[i1,j2,] - R[j1,j2,]*R[i2,j1,]*R[i1,j1,])
+                + R[i1,i2,]*R[i2,j2,]*R[i2,j1,] + R[i1,i2,]*R[i1,j1,]*R[i1,j2,]
+                + R[j1,j2,]*R[i2,j2,]*R[i1,j2,] + R[j1,j2,]*R[i2,j1,]*R[i1,j1,])
         }), c(num.E,num.E,num.lambda))
     }), accumulate=FALSE)
     
